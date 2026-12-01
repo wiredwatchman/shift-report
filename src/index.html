@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Shift Report v5</title>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; min-height: 100vh; }
+        .container { max-width: 1600px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 40px; text-align: center; position: relative; }
+        .header h1 { font-size: 2.8em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); letter-spacing: 3px; }
+        .header h2 { font-size: 1.5em; font-weight: 300; }
+        .version-badge { position: absolute; top: 15px; right: 20px; background: rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 20px; font-size: 0.85em; }
+        .shift-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; padding: 30px; background: #e8f4f8; border-bottom: 4px solid #1e3c72; }
+        .shift-info-item { display: flex; flex-direction: column; }
+        .shift-info-item label { font-weight: bold; margin-bottom: 8px; color: #1e3c72; text-transform: uppercase; letter-spacing: 1px; }
+        .shift-info-item input, .shift-info-item select { padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 1.1em; }
+        .stats-bar { display: flex; justify-content: center; gap: 30px; padding: 25px; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; flex-wrap: wrap; }
+        .stat-item { padding: 20px 30px; background: rgba(255,255,255,0.15); border-radius: 12px; font-weight: bold; border: 2px solid rgba(255,255,255,0.3); }
+        .stat-number { font-size: 2.5em; display: block; color: #ffc107; }
+        .department-section { margin: 25px; border: 2px solid #ddd; border-radius: 12px; overflow: hidden; }
+        .department-header { background: linear-gradient(135deg, #2a5298 0%, #1e3c72 100%); color: white; padding: 18px 25px; font-size: 1.4em; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; }
+        .department-header:hover { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .department-content { padding: 25px; background: #fafafa; }
+        .department-content.collapsed { display: none; }
+        .line-table { width: 100%; border-collapse: collapse; background: white; }
+        .line-table th { background: #667eea; color: white; padding: 15px; text-align: left; }
+        .line-table td { padding: 12px; border-bottom: 1px solid #e0e0e0; }
+        .line-table tr:hover { background: #f0f4ff; }
+        .line-table tr.has-data { background: #d4edda; }
+        .line-table tr.high-downtime { background: #f8d7da; }
+        .line-name { font-weight: bold; color: #1e3c72; min-width: 120px; }
+        .line-table input { width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 1em; }
+        .line-table input:focus { outline: none; border-color: #667eea; background: #f0f4ff; }
+        .add-line-btn { padding: 8px 15px; background: linear-gradient(135deg, #28a745, #20c997); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .remove-line-btn { padding: 8px 12px; background: linear-gradient(135deg, #dc3545, #c82333); color: white; border: none; border-radius: 6px; cursor: pointer; margin-left: 5px; }
+        .critical-section, .follow-up-section, .notes-section { margin: 25px; padding: 25px; border-radius: 12px; }
+        .critical-section { background: #fff3cd; border: 3px solid #ffc107; }
+        .critical-section h2 { color: #856404; margin-bottom: 15px; }
+        .follow-up-section { background: #e3f2fd; border: 3px solid #2196F3; }
+        .follow-up-section h2 { color: #0d47a1; margin-bottom: 15px; }
+        .notes-section { background: #f5f5f5; border: 2px solid #9e9e9e; }
+        .notes-section h2 { color: #424242; margin-bottom: 15px; }
+        textarea { width: 100%; min-height: 100px; padding: 15px; border: 2px solid #ddd; border-radius: 8px; font-family: inherit; font-size: 1em; resize: vertical; }
+        .leadership-section { margin: 25px; padding: 30px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 12px; color: white; }
+        .leadership-section h2 { margin-bottom: 20px; border-bottom: 2px solid rgba(255,255,255,0.3); padding-bottom: 15px; }
+        .leadership-section .subsection { margin: 20px 0; padding: 20px; background: rgba(255,255,255,0.1); border-radius: 8px; }
+        .leadership-section .subsection h3 { margin-bottom: 12px; }
+        .leadership-section textarea { background: rgba(255,255,255,0.95); color: #333; }
+        .data-management-section { margin: 25px; border: 2px solid #17a2b8; border-radius: 12px; overflow: hidden; }
+        .data-management-header { background: linear-gradient(135deg, #17a2b8, #138496); color: white; padding: 15px 25px; font-size: 1.2em; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; }
+        .data-management-content { padding: 25px; background: #e8f4f8; }
+        .data-management-content.collapsed { display: none; }
+        .data-mgmt-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+        .data-mgmt-btn { padding: 15px 25px; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: transform 0.2s; }
+        .data-mgmt-btn:hover { transform: scale(1.03); }
+        .export-btn { background: linear-gradient(135deg, #28a745, #20c997); color: white; }
+        .import-btn { background: linear-gradient(135deg, #007bff, #0056b3); color: white; }
+        .info-btn { background: linear-gradient(135deg, #ffc107, #e0a800); color: #333; }
+        .settings-btn { background: linear-gradient(135deg, #6c757d, #495057); color: white; }
+        .history-stats { background: white; padding: 15px 20px; border-radius: 8px; display: flex; gap: 30px; flex-wrap: wrap; }
+        .history-stat { text-align: center; }
+        .history-stat-number { font-size: 1.8em; font-weight: bold; color: #17a2b8; }
+        .history-stat-label { font-size: 0.85em; color: #666; }
+        .info-key { background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 15px; margin-top: 15px; }
+        .info-key h4 { color: #856404; margin-bottom: 10px; }
+        .info-key ul { margin-left: 20px; color: #856404; }
+        .info-key li { margin: 5px 0; }
+        .instructions-panel { background: white; border: 2px solid #17a2b8; border-radius: 8px; padding: 20px; margin-top: 15px; display: none; max-height: 400px; overflow-y: auto; }
+        .instructions-panel.active { display: block; }
+        .instructions-panel h3 { color: #17a2b8; margin-bottom: 15px; border-bottom: 2px solid #17a2b8; padding-bottom: 10px; }
+        .instructions-panel h4 { color: #1e3c72; margin: 15px 0 10px 0; }
+        .instructions-panel p, .instructions-panel li { color: #333; line-height: 1.6; }
+        .instructions-panel ul { margin-left: 20px; margin-bottom: 10px; }
+        .instructions-panel .highlight { background: #fff3cd; padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .instructions-panel .path { font-family: monospace; background: #e8e8e8; padding: 2px 6px; border-radius: 3px; }
+        .settings-panel { background: white; border: 2px solid #6c757d; border-radius: 8px; padding: 20px; margin-top: 15px; display: none; }
+        .settings-panel.active { display: block; }
+        .settings-panel h3 { color: #495057; margin-bottom: 15px; }
+        .settings-row { display: flex; align-items: center; gap: 15px; margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 6px; flex-wrap: wrap; }
+        .settings-row label { font-weight: bold; min-width: 200px; }
+        .settings-row input[type="number"] { width: 80px; padding: 8px; border: 2px solid #ddd; border-radius: 4px; }
+        .settings-row .hint { font-size: 0.85em; color: #666; }
+        .submit-section { padding: 40px; text-align: center; background: #f8f9fa; }
+        .export-format { margin-bottom: 30px; padding: 25px; background: #e8f4f8; border-radius: 12px; max-width: 700px; margin-left: auto; margin-right: auto; }
+        .export-format h3 { margin-bottom: 20px; color: #1e3c72; text-align: left; }
+        .export-format label { display: block; padding: 15px; margin: 10px 0; background: white; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; text-align: left; transition: all 0.2s; }
+        .export-format label:hover { background: #f0f4ff; border-color: #667eea; transform: translateX(5px); }
+        .export-format .format-description { font-size: 0.85em; color: #666; margin-left: 25px; }
+        .button-row { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+        .check-history-btn { padding: 20px 40px; background: linear-gradient(135deg, #17a2b8, #138496); color: white; border: none; border-radius: 50px; font-size: 1.2em; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: all 0.3s; }
+        .check-history-btn:hover { transform: translateY(-3px); box-shadow: 0 5px 20px rgba(23,162,184,0.4); }
+        .check-history-btn.active { background: linear-gradient(135deg, #ffc107, #e0a800); color: #333; }
+        .submit-btn { padding: 20px 70px; background: linear-gradient(135deg, #28a745, #20c997); color: white; border: none; border-radius: 50px; font-size: 1.4em; font-weight: bold; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; transition: all 0.3s; }
+        .submit-btn:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(40,167,69,0.4); }
+        .clear-btn { padding: 20px 70px; background: linear-gradient(135deg, #6c757d, #495057); color: white; border: none; border-radius: 50px; font-size: 1.4em; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: all 0.3s; }
+        .clear-btn:hover { transform: translateY(-3px); }
+        .history-status { margin-top: 15px; padding: 10px 20px; background: #d4edda; border: 1px solid #28a745; border-radius: 8px; color: #155724; display: none; }
+        .history-status.active { display: inline-block; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: white; border-radius: 15px; max-width: 950px; width: 95%; max-height: 85vh; overflow-y: auto; padding: 30px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #eee; }
+        .modal-header h2 { color: #1e3c72; }
+        .modal-close { background: #dc3545; color: white; border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 1.5em; cursor: pointer; transition: transform 0.2s; }
+        .modal-close:hover { transform: rotate(90deg); }
+        .manifest-section { margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea; }
+        .manifest-section h3 { color: #667eea; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        .manifest-item { padding: 12px; margin: 8px 0; background: white; border-radius: 6px; border: 1px solid #ddd; position: relative; }
+        .manifest-item.severity-high { border-left: 4px solid #dc3545; background: #fff5f5; }
+        .manifest-item.severity-medium { border-left: 4px solid #ffc107; background: #fffdf5; }
+        .manifest-item.severity-low { border-left: 4px solid #28a745; background: #f5fff5; }
+        .manifest-item-header { font-weight: bold; color: #1e3c72; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .manifest-item-detail { font-size: 0.9em; color: #666; margin-left: 15px; }
+        .severity-badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75em; font-weight: bold; }
+        .severity-badge.high { background: #dc3545; color: white; }
+        .severity-badge.medium { background: #ffc107; color: #333; }
+        .severity-badge.low { background: #28a745; color: white; }
+        .keyword-tag { display: inline-block; padding: 3px 10px; background: #667eea; color: white; border-radius: 15px; font-size: 0.85em; margin: 2px; }
+        .no-history { text-align: center; padding: 40px; color: #666; }
+        .severity-legend { display: flex; gap: 20px; padding: 15px; background: #f0f4ff; border-radius: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .severity-legend-item { display: flex; align-items: center; gap: 8px; }
+        .severity-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .severity-dot.high { background: #dc3545; }
+        .severity-dot.medium { background: #ffc107; }
+        .severity-dot.low { background: #28a745; }
+        #importFileInput { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="version-badge">v5.0 Desktop</div>
+            <h1>MAINTENANCE</h1>
+            <h2>Shift Report</h2>
+        </div>
+
+        <div class="shift-info">
+            <div class="shift-info-item">
+                <label>Date:</label>
+                <input type="text" id="reportDate" readonly style="background: #fff; cursor: not-allowed; font-weight: bold;">
+            </div>
+            <div class="shift-info-item">
+                <label>Shift:</label>
+                <select id="shift" required>
+                    <option value="">Select Shift</option>
+                    <option value="1">1st Shift (6AM-2PM)</option>
+                    <option value="2">2nd Shift (2PM-10PM)</option>
+                    <option value="3">3rd Shift (10PM-6AM)</option>
+                </select>
+            </div>
+            <div class="shift-info-item">
+                <label>Lead Tech:</label>
+                <input type="text" id="leadTech" value="General User" style="font-weight: bold;">
+            </div>
+            <div class="shift-info-item">
+                <label>Current Time:</label>
+                <input type="text" id="reportTime" readonly style="background: #fff; cursor: not-allowed; color: #28a745; font-weight: bold;">
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item"><span class="stat-number" id="totalLines">0</span>Total Entries</div>
+            <div class="stat-item"><span class="stat-number" id="issueCount">0</span>Issues Reported</div>
+            <div class="stat-item"><span class="stat-number" id="totalDowntime">0.00</span>Total Downtime (hrs)</div>
+        </div>
+<!-- INDUSTRIAL -->
+        <div class="department-section">
+            <div class="department-header" onclick="toggleDepartment('industrial')"><span>INDUSTRIAL</span><span class="toggle" id="toggle-industrial">−</span></div>
+            <div class="department-content" id="dept-industrial">
+                <table class="line-table">
+                    <thead><tr><th>LINE</th><th>MACHINE NUMBER</th><th>DOWNTIME</th><th>PROBLEM</th><th style="width: 180px;">ACTIONS</th></tr></thead>
+                    <tbody id="industrial-tbody">
+                        <tr data-dept="INDUSTRIAL" data-line="100"><td class="line-name">Line 100</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('industrial', '100')">+ Add 100</button></td></tr>
+                        <tr data-dept="INDUSTRIAL" data-line="126"><td class="line-name">Line 126</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('industrial', '126')">+ Add 126</button></td></tr>
+                        <tr data-dept="INDUSTRIAL" data-line="127"><td class="line-name">Line 127</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('industrial', '127')">+ Add 127</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- CHASSIS -->
+        <div class="department-section">
+            <div class="department-header" onclick="toggleDepartment('chassis')"><span>CHASSIS</span><span class="toggle" id="toggle-chassis">−</span></div>
+            <div class="department-content" id="dept-chassis">
+                <table class="line-table">
+                    <thead><tr><th>LINE</th><th>MACHINE NUMBER</th><th>DOWNTIME</th><th>PROBLEM</th><th style="width: 180px;">ACTIONS</th></tr></thead>
+                    <tbody id="chassis-tbody">
+                        <tr data-dept="CHASSIS" data-line="613"><td class="line-name">Line 613</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '613')">+ Add 613</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="614"><td class="line-name">Line 614</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '614')">+ Add 614</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="615"><td class="line-name">Line 615</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '615')">+ Add 615</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="616"><td class="line-name">Line 616</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '616')">+ Add 616</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="618"><td class="line-name">Line 618</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '618')">+ Add 618</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="636"><td class="line-name">Line 636</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '636')">+ Add 636</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="637"><td class="line-name">Line 637</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '637')">+ Add 637</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="638"><td class="line-name">Line 638</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '638')">+ Add 638</button></td></tr>
+                        <tr data-dept="CHASSIS" data-line="639"><td class="line-name">Line 639</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('chassis', '639')">+ Add 639</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- E-4 -->
+        <div class="department-section">
+            <div class="department-header" onclick="toggleDepartment('e4')"><span>E-4</span><span class="toggle" id="toggle-e4">−</span></div>
+            <div class="department-content" id="dept-e4">
+                <table class="line-table">
+                    <thead><tr><th>LINE</th><th>MACHINE NUMBER</th><th>DOWNTIME</th><th>PROBLEM</th><th style="width: 180px;">ACTIONS</th></tr></thead>
+                    <tbody id="e4-tbody">
+                        <tr data-dept="E - 4" data-line="811"><td class="line-name">Line 811</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '811')">+ Add 811</button></td></tr>
+                        <tr data-dept="E - 4" data-line="821"><td class="line-name">Line 821</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '821')">+ Add 821</button></td></tr>
+                        <tr data-dept="E - 4" data-line="822"><td class="line-name">Line 822</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '822')">+ Add 822</button></td></tr>
+                        <tr data-dept="E - 4" data-line="831"><td class="line-name">Line 831</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '831')">+ Add 831</button></td></tr>
+                        <tr data-dept="E - 4" data-line="832"><td class="line-name">Line 832</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '832')">+ Add 832</button></td></tr>
+                        <tr data-dept="E - 4" data-line="833"><td class="line-name">Line 833</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '833')">+ Add 833</button></td></tr>
+                        <tr data-dept="E - 4" data-line="834"><td class="line-name">Line 834</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '834')">+ Add 834</button></td></tr>
+                        <tr data-dept="E - 4" data-line="835"><td class="line-name">Line 835</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '835')">+ Add 835</button></td></tr>
+                        <tr data-dept="E - 4" data-line="836"><td class="line-name">Line 836</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '836')">+ Add 836</button></td></tr>
+                        <tr data-dept="E - 4" data-line="837"><td class="line-name">Line 837</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('e4', '837')">+ Add 837</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+<!-- EWP -->
+        <div class="department-section">
+            <div class="department-header" onclick="toggleDepartment('ewp')"><span>EWP</span><span class="toggle" id="toggle-ewp">−</span></div>
+            <div class="department-content" id="dept-ewp">
+                <table class="line-table">
+                    <thead><tr><th>LINE</th><th>MACHINE NUMBER</th><th>DOWNTIME</th><th>PROBLEM</th><th style="width: 180px;">ACTIONS</th></tr></thead>
+                    <tbody id="ewp-tbody">
+                        <tr data-dept="EWP" data-line="860"><td class="line-name">Line 860</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('ewp', '860')">+ Add 860</button></td></tr>
+                        <tr data-dept="EWP" data-line="861"><td class="line-name">Line 861</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('ewp', '861')">+ Add 861</button></td></tr>
+                        <tr data-dept="EWP" data-line="862"><td class="line-name">Line 862</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('ewp', '862')">+ Add 862</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- MAZDA -->
+        <div class="department-section">
+            <div class="department-header" onclick="toggleDepartment('mazda')"><span>MAZDA</span><span class="toggle" id="toggle-mazda">−</span></div>
+            <div class="department-content" id="dept-mazda">
+                <table class="line-table">
+                    <thead><tr><th>LINE</th><th>MACHINE NUMBER</th><th>DOWNTIME</th><th>PROBLEM</th><th style="width: 180px;">ACTIONS</th></tr></thead>
+                    <tbody id="mazda-tbody">
+                        <tr data-dept="MAZDA" data-line="741"><td class="line-name">Line 741</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('mazda', '741')">+ Add 741</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="notes-section"><h2>TPM / FAC</h2><textarea id="tpmfac" placeholder="TPM activities, facility maintenance..."></textarea></div>
+        <div class="notes-section"><h2>KAIZEN</h2><textarea id="kaizen" placeholder="Continuous improvement activities..."></textarea></div>
+        <div class="critical-section"><h2>PARTS NOT AVAILABLE (CRITICAL)</h2><textarea id="partsNotAvailable" placeholder="List parts NOT in stock - PRIORITY for management"></textarea></div>
+        <div class="follow-up-section"><h2>REPAIRS REQUIRING FOLLOW-UP ATTENTION</h2><textarea id="followUpRepairs" placeholder="Repairs needing attention between shifts..."></textarea></div>
+        <div class="notes-section"><h2>PM's and Projects</h2><textarea id="pmProjects" placeholder="PM's and projects completed..."></textarea></div>
+
+        <div class="leadership-section">
+            <h2>LEADERSHIP ONLY - SUPERVISOR & TEAM LEAD EYES ONLY</h2>
+            <p style="margin-bottom: 20px;">For the supervisor and team leads. Appears in Leadership PDF only.</p>
+            <div class="subsection"><h3>Team Performance Notes</h3><textarea id="leadership_team_performance" placeholder="Performance observations, training needs, staffing..."></textarea></div>
+            <div class="subsection"><h3>Safety/Policy Issues</h3><textarea id="leadership_safety" placeholder="Safety violations, policy concerns, incidents..."></textarea></div>
+            <div class="subsection"><h3>Strategic Recommendations</h3><textarea id="leadership_strategic" placeholder="Process improvements, equipment needs, planning..."></textarea></div>
+            <div class="subsection"><h3>Other Confidential Notes</h3><textarea id="leadership_other" placeholder="Any other leadership information..."></textarea></div>
+        </div>
+<!-- DATA MANAGEMENT -->
+        <div class="data-management-section">
+            <div class="data-management-header" onclick="toggleDataManagement()"><span>📊 Data Management & History</span><span class="toggle" id="toggle-data-mgmt">+</span></div>
+            <div class="data-management-content collapsed" id="data-mgmt-content">
+                <div class="data-mgmt-row">
+                    <button class="data-mgmt-btn export-btn" onclick="exportHistory()">📥 Export History</button>
+                    <button class="data-mgmt-btn import-btn" onclick="document.getElementById('importFileInput').click()">📤 Import History</button>
+                    <button class="data-mgmt-btn info-btn" onclick="toggleInstructions()">❓ Instructions</button>
+                    <button class="data-mgmt-btn settings-btn" onclick="toggleSettings()">⚙️ Settings</button>
+                    <input type="file" id="importFileInput" accept=".json" onchange="importHistory(event)">
+                </div>
+                <div class="history-stats">
+                    <div class="history-stat"><div class="history-stat-number" id="totalReportsStored">0</div><div class="history-stat-label">Reports Stored</div></div>
+                    <div class="history-stat"><div class="history-stat-number" id="dateRangeStored">—</div><div class="history-stat-label">Date Range</div></div>
+                    <div class="history-stat"><div class="history-stat-number" id="totalIssuesStored">0</div><div class="history-stat-label">Total Issues Logged</div></div>
+                </div>
+
+                <!-- SETTINGS PANEL -->
+                <div class="settings-panel" id="settingsPanel">
+                    <h3>⚙️ Severity Thresholds</h3>
+                    <div class="settings-row">
+                        <label>🔴 High Severity (occurrences ≥)</label>
+                        <input type="number" id="thresholdHigh" value="5" min="1">
+                        <span class="hint">Machine/line appears this many times = HIGH priority</span>
+                    </div>
+                    <div class="settings-row">
+                        <label>🟡 Medium Severity (occurrences ≥)</label>
+                        <input type="number" id="thresholdMedium" value="3" min="1">
+                        <span class="hint">Machine/line appears this many times = MEDIUM priority</span>
+                    </div>
+                    <div class="settings-row">
+                        <label>📅 Analysis Window (days)</label>
+                        <input type="number" id="analysisWindow" value="30" min="7" max="365">
+                        <span class="hint">Look back this many days for patterns (default: 30)</span>
+                    </div>
+                    <div class="settings-row">
+                        <label>⏱️ High Downtime Alert (hours ≥)</label>
+                        <input type="number" id="downtimeAlert" value="2" min="0.5" step="0.5">
+                        <span class="hint">Highlight rows with downtime exceeding this</span>
+                    </div>
+                </div>
+
+                <!-- INSTRUCTIONS PANEL -->
+                <div class="instructions-panel" id="instructionsPanel">
+                    <h3>📋 Team Lead Instructions - History System v5</h3>
+
+                    <h4>🆕 What's New in V5</h4>
+                    <ul>
+                        <li><strong>Severity Scoring:</strong> Issues now show 🔴 High, 🟡 Medium, 🟢 Low priority</li>
+                        <li><strong>Excel Improvements:</strong> Frozen header row, conditional formatting (red for high downtime), department totals</li>
+                        <li><strong>PDF Audit Trail:</strong> Each report includes a unique hash for verification</li>
+                        <li><strong>Configurable Thresholds:</strong> Adjust severity levels in Settings</li>
+                        <li><strong>30-Day Rolling Window:</strong> Analysis focuses on recent patterns by default</li>
+                    </ul>
+
+                    <h4>🟢 EXPORTING (End of Shift)</h4>
+                    <p>Click <strong>"Export History"</strong> to save your data:</p>
+                    <ul>
+                        <li><strong>Backup auto-downloads</strong> to your Downloads folder</li>
+                        <li><strong>Save As dialog</strong> - save to your shared folder</li>
+                    </ul>
+
+                    <h4>🔵 IMPORTING (Start of Shift)</h4>
+                    <p>Click <strong>"Import History"</strong> to load previous data:</p>
+                    <ul>
+                        <li>Navigate to your shared folder</li>
+                        <li>Select history file(s) - duplicates are automatically skipped</li>
+                    </ul>
+
+                    <h4>🔍 CHECK HISTORY</h4>
+                    <ul>
+                        <li>Shows recurring issues with <strong>severity indicators</strong></li>
+                        <li>🔴 High = 5+ occurrences (action needed!)</li>
+                        <li>🟡 Medium = 3-4 occurrences (monitor closely)</li>
+                        <li>🟢 Low = 2 occurrences (watch list)</li>
+                    </ul>
+
+                    <div class="highlight">
+                        <strong>Pro Tip:</strong> Use the Settings panel to adjust thresholds based on your department's needs!
+                    </div>
+                </div>
+
+                <div class="info-key">
+                    <h4>💡 Quick Reference</h4>
+                    <ul>
+                        <li><strong>End of Shift:</strong> Export → Save to your shared folder</li>
+                        <li><strong>Start of Shift:</strong> Import → Load latest from your shared folder</li>
+                        <li><strong>For Leadership:</strong> Check History → Generate Leadership PDF</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="submit-section">
+            <div class="export-format">
+                <h3>Choose Export Format:</h3>
+                <label>
+                    <input type="radio" name="exportFormat" value="excel" checked>
+                    <strong>Excel (.xlsx)</strong> - Team Spreadsheet
+                    <div class="format-description">Frozen headers, conditional formatting, department totals</div>
+                </label>
+                <label>
+                    <input type="radio" name="exportFormat" value="team-pdf">
+                    <strong>PDF - Team Downtime Report</strong>
+                    <div class="format-description">Printable downtime report (NO leadership section)</div>
+                </label>
+                <label>
+                    <input type="radio" name="exportFormat" value="leadership-pdf">
+                    <strong>PDF - Leadership Report</strong>
+                    <div class="format-description">For supervisor and team leads - Includes confidential notes + History Manifest with severity</div>
+                </label>
+                <label>
+                    <input type="radio" name="exportFormat" value="all">
+                    <strong>ALL Reports</strong>
+                    <div class="format-description">Excel + Team PDF + Leadership PDF (3 files)</div>
+                </label>
+            </div>
+            <div class="button-row"><button class="check-history-btn" id="checkHistoryBtn" onclick="toggleCheckHistory()">🔍 Check History</button></div>
+            <div class="history-status" id="historyStatus">✅ History analysis ACTIVE - Will be included in Leadership PDF</div>
+            <div class="button-row" style="margin-top: 20px;">
+                <button class="submit-btn" onclick="generateReport()">Generate Report</button>
+                <button class="clear-btn" onclick="clearForm()">Clear Form</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HISTORY MODAL -->
+    <div class="modal-overlay" id="historyModal">
+        <div class="modal-content">
+            <div class="modal-header"><h2>📊 Recurring Issues Manifest</h2><button class="modal-close" onclick="closeHistoryModal()">×</button></div>
+            <div id="historyManifestContent"></div>
+        </div>
+    </div>
+<script>
+// ============================================================================
+// SHIFT REPORT V5 - CORE JAVASCRIPT
+// ============================================================================
+
+const { jsPDF } = window.jspdf;
+const DB_NAME = 'ShiftReportDB';
+const DB_VERSION = 2;
+const STORE_NAME = 'reports';
+let db = null;
+let includeHistoryInPDF = false;
+let historyManifestData = null;
+
+// Default thresholds (can be adjusted in settings)
+const getThresholds = () => ({
+    high: parseInt(document.getElementById('thresholdHigh')?.value) || 5,
+    medium: parseInt(document.getElementById('thresholdMedium')?.value) || 3,
+    analysisWindow: parseInt(document.getElementById('analysisWindow')?.value) || 30,
+    downtimeAlert: parseFloat(document.getElementById('downtimeAlert')?.value) || 2
+});
+
+// ============================================================================
+// DATABASE FUNCTIONS - ELECTRON/BROWSER COMPATIBLE
+// ============================================================================
+
+// Check if running in Electron
+const isElectron = typeof window.electronAPI !== 'undefined';
+
+async function initDB() {
+    if (isElectron) {
+        console.log('[DB] Using Electron SQLite database');
+        return true;
+    } else {
+        console.log('[DB] Using IndexedDB (browser mode)');
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => { db = request.result; resolve(db); };
+            request.onupgradeneeded = (event) => {
+                const database = event.target.result;
+                if (!database.objectStoreNames.contains(STORE_NAME)) {
+                    const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                    store.createIndex('date', 'date', { unique: false });
+                    store.createIndex('shift', 'shift', { unique: false });
+                    store.createIndex('timestamp', 'timestamp', { unique: false });
+                }
+            };
+        });
+    }
+}
+
+async function saveReportToHistory(reportData) {
+    if (isElectron) {
+        try {
+            const result = await window.electronAPI.db.saveReport(reportData);
+            console.log('[DB] Report saved:', result);
+            return result.id;
+        } catch (e) {
+            console.error('[DB] Save error:', e);
+            throw e;
+        }
+    } else {
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const record = {
+                ...reportData,
+                timestamp: new Date().toISOString(),
+                savedAt: Date.now(),
+                version: 'v5'
+            };
+            const request = store.add(record);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+}
+
+async function getAllReports() {
+    if (isElectron) {
+        try {
+            const reports = await window.electronAPI.db.getAllReports();
+            return reports.map(r => r.data || r);
+        } catch (e) {
+            console.error('[DB] getAllReports error:', e);
+            return [];
+        }
+    } else {
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+}
+
+async function getReportsInRange(days) {
+    if (isElectron) {
+        try {
+            const reports = await window.electronAPI.db.getReportsInRange(days);
+            return reports.map(r => r.data || r);
+        } catch (e) {
+            console.error('[DB] getReportsInRange error:', e);
+            return [];
+        }
+    } else {
+        const allReports = await getAllReports();
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - days);
+        return allReports.filter(report => new Date(report.timestamp || report.savedAt) >= cutoffDate);
+    }
+}
+
+// ============================================================================
+// SEVERITY CALCULATION
+// ============================================================================
+
+function calculateSeverity(occurrences, totalDowntime) {
+    const thresholds = getThresholds();
+    const avgDowntime = totalDowntime / occurrences;
+
+    // Combined score: occurrences weighted + downtime weighted
+    const score = occurrences * 1.5 + (avgDowntime * 0.5);
+
+    if (occurrences >= thresholds.high || score >= thresholds.high * 2) return 'high';
+    if (occurrences >= thresholds.medium || score >= thresholds.medium * 1.5) return 'medium';
+    return 'low';
+}
+
+function getSeverityEmoji(severity) {
+    switch(severity) {
+        case 'high': return '🔴';
+        case 'medium': return '🟡';
+        case 'low': return '🟢';
+        default: return '⚪';
+    }
+}
+
+// ============================================================================
+// TEXT ANALYSIS FUNCTIONS
+// ============================================================================
+
+function levenshteinDistance(str1, str2) {
+    const m = str1.length, n = str2.length;
+    const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+    for (let i = 0; i <= m; i++) dp[i][0] = i;
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+            if (str1[i - 1] === str2[j - 1]) dp[i][j] = dp[i - 1][j - 1];
+            else dp[i][j] = Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]) + 1;
+        }
+    }
+    return dp[m][n];
+}
+
+function isSimilarWord(word1, word2, threshold = 2) {
+    if (word1.length < 4 || word2.length < 4) return word1 === word2;
+    return levenshteinDistance(word1.toLowerCase(), word2.toLowerCase()) <= threshold;
+}
+
+function extractKeywords(text) {
+    if (!text) return [];
+    const stopWords = ['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
+                       'is', 'was', 'are', 'were', 'been', 'be', 'have', 'has', 'had', 'do', 'does', 'did',
+                       'will', 'would', 'could', 'should', 'it', 'its', 'this', 'that', 'not', 'no', 'yes',
+                       'out', 'down', 'up', 'off', 'over', 'under', 'again', 'further', 'then', 'once'];
+    return text.toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(word => word.length > 2 && !stopWords.includes(word));
+}
+
+function groupSimilarKeywords(keywords) {
+    const groups = {};
+    keywords.forEach(kw => {
+        let foundGroup = null;
+        for (const groupKey in groups) {
+            if (isSimilarWord(kw.word, groupKey)) { foundGroup = groupKey; break; }
+        }
+        if (foundGroup) {
+            groups[foundGroup].count += kw.count;
+            groups[foundGroup].occurrences.push(...kw.occurrences);
+        } else {
+            groups[kw.word] = { count: kw.count, occurrences: [...kw.occurrences] };
+        }
+    });
+    return groups;
+}
+
+// Unique key for exact duplicate detection
+function createLineKey(date, shift, machine, line, problem, downtime) {
+    return `${date}|${shift}|${(machine || '').trim().toUpperCase()}|${line}|${(problem || '').trim().toLowerCase()}|${downtime}`;
+}
+
+// ============================================================================
+// HISTORY ANALYSIS (with Severity)
+// ============================================================================
+
+async function analyzeHistory() {
+    const thresholds = getThresholds();
+    const reports = await getReportsInRange(thresholds.analysisWindow);
+    if (reports.length === 0) return { isEmpty: true };
+
+    const machineRedundancies = {};
+    const lineRedundancies = {};
+    const keywordCounts = {};
+    const seenEntries = new Set();
+
+    reports.forEach(report => {
+        if (!report.lines) return;
+        report.lines.forEach(line => {
+            if (!line.problem && parseFloat(line.downtime) === 0 && !line.machineNumber) return;
+
+            const uniqueKey = createLineKey(report.date, report.shift, line.machineNumber, line.line, line.problem, line.downtime);
+            if (seenEntries.has(uniqueKey)) return;
+            seenEntries.add(uniqueKey);
+
+            const downtimeVal = parseFloat(line.downtime) || 0;
+
+            // Machine tracking
+            if (line.machineNumber) {
+                const machineKey = line.machineNumber.trim().toUpperCase();
+                if (!machineRedundancies[machineKey]) {
+                    machineRedundancies[machineKey] = {
+                        machine: machineKey,
+                        line: line.line,
+                        department: line.department,
+                        occurrences: [],
+                        totalDowntime: 0
+                    };
+                }
+                machineRedundancies[machineKey].occurrences.push({
+                    date: report.date,
+                    shift: report.shift,
+                    problem: line.problem,
+                    downtime: line.downtime
+                });
+                machineRedundancies[machineKey].totalDowntime += downtimeVal;
+            }
+
+            // Line tracking
+            const lineKey = `${line.department}-${line.line}`;
+            if (!lineRedundancies[lineKey]) {
+                lineRedundancies[lineKey] = {
+                    line: line.line,
+                    department: line.department,
+                    occurrences: [],
+                    totalDowntime: 0,
+                    keywords: {}
+                };
+            }
+            lineRedundancies[lineKey].occurrences.push({
+                date: report.date,
+                shift: report.shift,
+                problem: line.problem,
+                downtime: line.downtime,
+                machine: line.machineNumber
+            });
+            lineRedundancies[lineKey].totalDowntime += downtimeVal;
+
+            // Keyword tracking
+            extractKeywords(line.problem).forEach(kw => {
+                if (!keywordCounts[kw]) keywordCounts[kw] = { word: kw, count: 0, occurrences: [] };
+                keywordCounts[kw].count++;
+                keywordCounts[kw].occurrences.push({
+                    date: report.date,
+                    shift: report.shift,
+                    line: line.line,
+                    machine: line.machineNumber,
+                    problem: line.problem
+                });
+                if (!lineRedundancies[lineKey].keywords[kw]) lineRedundancies[lineKey].keywords[kw] = 0;
+                lineRedundancies[lineKey].keywords[kw]++;
+            });
+        });
+    });
+
+    // Calculate severity for machines
+    const filteredMachines = Object.values(machineRedundancies)
+        .filter(m => m.occurrences.length >= 2)
+        .map(m => ({
+            ...m,
+            severity: calculateSeverity(m.occurrences.length, m.totalDowntime)
+        }))
+        .sort((a, b) => {
+            const severityOrder = { high: 0, medium: 1, low: 2 };
+            if (severityOrder[a.severity] !== severityOrder[b.severity]) {
+                return severityOrder[a.severity] - severityOrder[b.severity];
+            }
+            return b.occurrences.length - a.occurrences.length;
+        });
+
+    // Calculate severity for lines
+    const filteredLines = Object.values(lineRedundancies)
+        .filter(l => l.occurrences.length >= 2)
+        .map(l => ({
+            ...l,
+            severity: calculateSeverity(l.occurrences.length, l.totalDowntime)
+        }))
+        .sort((a, b) => {
+            const severityOrder = { high: 0, medium: 1, low: 2 };
+            if (severityOrder[a.severity] !== severityOrder[b.severity]) {
+                return severityOrder[a.severity] - severityOrder[b.severity];
+            }
+            return b.occurrences.length - a.occurrences.length;
+        });
+
+    // Keywords
+    const keywordArray = Object.values(keywordCounts).filter(k => k.count >= 2);
+    const groupedKeywords = groupSimilarKeywords(keywordArray);
+    const sortedKeywords = Object.entries(groupedKeywords)
+        .map(([word, data]) => ({ word, ...data }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 15);
+
+    // Summary counts
+    const highCount = filteredMachines.filter(m => m.severity === 'high').length +
+                     filteredLines.filter(l => l.severity === 'high').length;
+    const mediumCount = filteredMachines.filter(m => m.severity === 'medium').length +
+                       filteredLines.filter(l => l.severity === 'medium').length;
+
+    return {
+        isEmpty: false,
+        totalReports: reports.length,
+        uniqueEntries: seenEntries.size,
+        analysisWindow: thresholds.analysisWindow,
+        machines: filteredMachines.slice(0, 15),
+        lines: filteredLines.slice(0, 15),
+        keywords: sortedKeywords,
+        severityCounts: { high: highCount, medium: mediumCount }
+    };
+}
+</script>
+<script>
+// ============================================================================
+// UI FUNCTIONS
+// ============================================================================
+
+document.addEventListener('DOMContentLoaded', async function() {
+    await initDB();
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
+    document.querySelectorAll('.problem, .downtime, .machine-number').forEach(input => {
+        input.addEventListener('input', updateStats);
+    });
+    updateStats();
+    updateHistoryStats();
+});
+
+function updateDateTime() {
+    const now = new Date();
+    document.getElementById('reportDate').value = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}/${now.getFullYear()}`;
+    document.getElementById('reportTime').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+}
+
+function toggleDepartment(deptId) {
+    const content = document.getElementById('dept-' + deptId);
+    const toggle = document.getElementById('toggle-' + deptId);
+    content.classList.toggle('collapsed');
+    toggle.textContent = content.classList.contains('collapsed') ? '+' : '−';
+}
+
+function toggleDataManagement() {
+    const content = document.getElementById('data-mgmt-content');
+    const toggle = document.getElementById('toggle-data-mgmt');
+    content.classList.toggle('collapsed');
+    toggle.textContent = content.classList.contains('collapsed') ? '+' : '−';
+    if (!content.classList.contains('collapsed')) updateHistoryStats();
+}
+
+function toggleInstructions() {
+    document.getElementById('instructionsPanel').classList.toggle('active');
+    document.getElementById('settingsPanel').classList.remove('active');
+}
+
+function toggleSettings() {
+    document.getElementById('settingsPanel').classList.toggle('active');
+    document.getElementById('instructionsPanel').classList.remove('active');
+}
+
+async function updateHistoryStats() {
+    try {
+        const reports = await getAllReports();
+        document.getElementById('totalReportsStored').textContent = reports.length;
+        let totalIssues = 0;
+        reports.forEach(r => {
+            if (r.lines) r.lines.forEach(l => {
+                if (l.problem || parseFloat(l.downtime) > 0 || l.machineNumber) totalIssues++;
+            });
+        });
+        document.getElementById('totalIssuesStored').textContent = totalIssues;
+        if (reports.length > 0) {
+            const dates = reports.map(r => r.date).filter(d => d).sort();
+            if (dates.length > 0) {
+                document.getElementById('dateRangeStored').textContent = `${dates[0]} - ${dates[dates.length - 1]}`;
+            }
+        }
+    } catch (e) { console.error('Error updating history stats:', e); }
+}
+
+async function toggleCheckHistory() {
+    const btn = document.getElementById('checkHistoryBtn');
+    const status = document.getElementById('historyStatus');
+    if (includeHistoryInPDF) {
+        includeHistoryInPDF = false;
+        historyManifestData = null;
+        btn.classList.remove('active');
+        status.classList.remove('active');
+        btn.innerHTML = '🔍 Check History';
+    } else {
+        historyManifestData = await analyzeHistory();
+        showHistoryModal(historyManifestData);
+        if (!historyManifestData.isEmpty) {
+            includeHistoryInPDF = true;
+            btn.classList.add('active');
+            status.classList.add('active');
+            btn.innerHTML = '✅ History Active (Click to Disable)';
+        }
+    }
+}
+
+function showHistoryModal(data) {
+    const modal = document.getElementById('historyModal');
+    const content = document.getElementById('historyManifestContent');
+
+    if (data.isEmpty) {
+        content.innerHTML = '<div class="no-history"><h3>📭 No History Found</h3><p>No reports in the analysis window. Generate some reports first!</p></div>';
+    } else {
+        let html = `
+            <div class="severity-legend">
+                <div class="severity-legend-item"><div class="severity-dot high"></div><span>High Priority (${data.severityCounts.high})</span></div>
+                <div class="severity-legend-item"><div class="severity-dot medium"></div><span>Medium Priority (${data.severityCounts.medium})</span></div>
+                <div class="severity-legend-item"><div class="severity-dot low"></div><span>Watch List</span></div>
+            </div>
+            <p style="color:#666; margin-bottom:15px;">
+                📅 Last ${data.analysisWindow} days | ${data.totalReports} reports | ${data.uniqueEntries} unique entries
+            </p>`;
+
+        // Machine Redundancies with Severity
+        if (data.machines.length > 0) {
+            html += '<div class="manifest-section"><h3>🔧 Machine Redundancies</h3>';
+            data.machines.forEach(m => {
+                const emoji = getSeverityEmoji(m.severity);
+                html += `<div class="manifest-item severity-${m.severity}">
+                    <div class="manifest-item-header">
+                        <span>${emoji} Machine #${m.machine} (${m.line}) - ${m.occurrences.length} occurrences</span>
+                        <span class="severity-badge ${m.severity}">${m.severity.toUpperCase()}</span>
+                    </div>
+                    <div class="manifest-item-detail">Total downtime: ${m.totalDowntime.toFixed(2)} hrs</div>`;
+                m.occurrences.slice(0, 4).forEach(o => {
+                    html += `<div class="manifest-item-detail">• ${o.date} (Shift ${o.shift}): "${o.problem || 'No description'}" (${o.downtime} hrs)</div>`;
+                });
+                if (m.occurrences.length > 4) html += `<div class="manifest-item-detail"><em>...and ${m.occurrences.length - 4} more</em></div>`;
+                html += '</div>';
+            });
+            html += '</div>';
+        }
+
+        // Line Redundancies with Severity
+        if (data.lines.length > 0) {
+            html += '<div class="manifest-section"><h3>📍 Line Redundancies</h3>';
+            data.lines.forEach(l => {
+                const emoji = getSeverityEmoji(l.severity);
+                const avgDowntime = (l.totalDowntime / l.occurrences.length).toFixed(2);
+                const topKeyword = Object.entries(l.keywords).sort((a,b) => b[1] - a[1])[0];
+                html += `<div class="manifest-item severity-${l.severity}">
+                    <div class="manifest-item-header">
+                        <span>${emoji} ${l.line} (${l.department}) - ${l.occurrences.length} issues</span>
+                        <span class="severity-badge ${l.severity}">${l.severity.toUpperCase()}</span>
+                    </div>
+                    <div class="manifest-item-detail">Total: ${l.totalDowntime.toFixed(2)} hrs | Avg: ${avgDowntime} hrs | Top keyword: "${topKeyword ? topKeyword[0] : 'N/A'}"</div>
+                </div>`;
+            });
+            html += '</div>';
+        }
+
+        // Keywords
+        if (data.keywords.length > 0) {
+            html += '<div class="manifest-section"><h3>🏷️ Keyword Clusters</h3><div style="padding: 10px;">';
+            data.keywords.forEach(k => html += `<span class="keyword-tag">${k.word} (${k.count})</span> `);
+            html += '</div></div>';
+        }
+
+        content.innerHTML = html;
+    }
+    modal.classList.add('active');
+}
+
+function closeHistoryModal() { document.getElementById('historyModal').classList.remove('active'); }
+
+function addLine(deptId, lineNumber) {
+    const tbody = document.getElementById(deptId + '-tbody');
+    const deptMap = { 'industrial': 'INDUSTRIAL', 'chassis': 'CHASSIS', 'e4': 'E - 4', 'ewp': 'EWP', 'mazda': 'MAZDA' };
+    const newRow = document.createElement('tr');
+    newRow.dataset.dept = deptMap[deptId];
+    newRow.dataset.line = lineNumber;
+    newRow.innerHTML = `<td class="line-name">Line ${lineNumber}</td><td><input type="text" class="machine-number"></td><td><input type="number" class="downtime" step="0.01" min="0" value="0.00" style="width: 100px;"></td><td><input type="text" class="problem"></td><td><button class="add-line-btn" onclick="addLine('${deptId}', '${lineNumber}')">+ Add ${lineNumber}</button><button class="remove-line-btn" onclick="removeLine(this)">✕</button></td>`;
+    const allRows = tbody.querySelectorAll(`tr[data-line="${lineNumber}"]`);
+    allRows[allRows.length - 1].insertAdjacentElement('afterend', newRow);
+    newRow.querySelectorAll('.problem, .downtime, .machine-number').forEach(input => input.addEventListener('input', updateStats));
+    updateStats();
+}
+
+function removeLine(button) { button.closest('tr').remove(); updateStats(); }
+
+function updateStats() {
+    const thresholds = getThresholds();
+    let issueCount = 0, totalDowntime = 0, totalLines = 0;
+
+    document.querySelectorAll('.line-table tbody tr').forEach(row => {
+        totalLines++;
+        const problem = row.querySelector('.problem').value.trim();
+        const downtime = parseFloat(row.querySelector('.downtime').value) || 0;
+        const machineNumber = row.querySelector('.machine-number').value.trim();
+
+        row.classList.remove('has-data', 'high-downtime');
+
+        if (problem || downtime > 0 || machineNumber) {
+            issueCount++;
+            row.classList.add('has-data');
+
+            // Highlight high downtime rows
+            if (downtime >= thresholds.downtimeAlert) {
+                row.classList.add('high-downtime');
+            }
+        }
+        totalDowntime += downtime;
+    });
+
+    document.getElementById('totalLines').textContent = totalLines;
+    document.getElementById('issueCount').textContent = issueCount;
+    document.getElementById('totalDowntime').textContent = totalDowntime.toFixed(2);
+}
+
+function clearForm() {
+    if (confirm('Clear all data? This cannot be undone.')) {
+        document.querySelectorAll('.remove-line-btn').forEach(btn => btn.closest('tr').remove());
+        document.querySelectorAll('input[type="text"], input[type="number"], textarea').forEach(input => {
+            if (!['leadTech', 'reportDate', 'reportTime', 'thresholdHigh', 'thresholdMedium', 'analysisWindow', 'downtimeAlert'].includes(input.id)) {
+                input.value = '';
+            }
+        });
+        document.querySelectorAll('.downtime').forEach(input => input.value = '0.00');
+        document.getElementById('shift').value = '';
+        includeHistoryInPDF = false;
+        historyManifestData = null;
+        document.getElementById('checkHistoryBtn').classList.remove('active');
+        document.getElementById('historyStatus').classList.remove('active');
+        document.getElementById('checkHistoryBtn').innerHTML = '🔍 Check History';
+        updateStats();
+    }
+}
+
+function collectAllData() {
+    return {
+        date: document.getElementById('reportDate').value,
+        shift: document.getElementById('shift').value,
+        leadTech: document.getElementById('leadTech').value,
+        timestamp: document.getElementById('reportTime').value,
+        lines: Array.from(document.querySelectorAll('.line-table tbody tr')).map(row => ({
+            department: row.dataset.dept,
+            line: row.querySelector('.line-name').textContent.trim(),
+            machineNumber: row.querySelector('.machine-number').value.trim(),
+            downtime: row.querySelector('.downtime').value,
+            problem: row.querySelector('.problem').value.trim()
+        })),
+        tpmfac: document.getElementById('tpmfac').value.trim(),
+        kaizen: document.getElementById('kaizen').value.trim(),
+        partsNotAvailable: document.getElementById('partsNotAvailable').value.trim(),
+        followUpRepairs: document.getElementById('followUpRepairs').value.trim(),
+        pmProjects: document.getElementById('pmProjects').value.trim(),
+        leadership: {
+            team_performance: document.getElementById('leadership_team_performance').value.trim(),
+            safety: document.getElementById('leadership_safety').value.trim(),
+            strategic: document.getElementById('leadership_strategic').value.trim(),
+            other: document.getElementById('leadership_other').value.trim()
+        }
+    };
+}
+</script>
+<script>
+// ============================================================================
+// EXPORT / IMPORT
+// ============================================================================
+
+async function exportHistory() {
+    try {
+        const reports = await getAllReports();
+        if (reports.length === 0) { alert('No history to export!'); return; }
+
+        const exportData = {
+            exportDate: new Date().toISOString(),
+            version: '5.0',
+            exportedBy: document.getElementById('leadTech').value,
+            totalReports: reports.length,
+            reports
+        };
+        const jsonString = JSON.stringify(exportData, null, 2);
+        const dateStr = new Date().toISOString().split('T')[0];
+        const filename = `ShiftReportHistory_${dateStr}.json`;
+
+        // Backup download
+        const backupBlob = new Blob([jsonString], { type: 'application/json' });
+        const backupLink = document.createElement('a');
+        backupLink.href = URL.createObjectURL(backupBlob);
+        backupLink.download = `BACKUP_${filename}`;
+        backupLink.click();
+
+        // Save As
+        setTimeout(() => {
+            const saveBlob = new Blob([jsonString], { type: 'application/json' });
+            const saveLink = document.createElement('a');
+            saveLink.href = URL.createObjectURL(saveBlob);
+            saveLink.download = filename;
+            saveLink.click();
+            alert(`✅ Export Complete!\n\n📁 BACKUP saved to Downloads\n📁 Save main file to your shared folder\n\nTotal: ${reports.length} reports`);
+        }, 500);
+    } catch (e) { alert('Export error: ' + e.message); }
+}
+
+async function importHistory(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+        const importData = JSON.parse(await file.text());
+        if (!importData.reports) throw new Error('Invalid file format');
+
+        const existingReports = await getAllReports();
+        const existingKeys = new Set(existingReports.map(r => `${r.date}-${r.shift}-${r.timestamp}`));
+        let imported = 0, skipped = 0;
+
+        for (const report of importData.reports) {
+            if (existingKeys.has(`${report.date}-${report.shift}-${report.timestamp}`)) { skipped++; continue; }
+            const { id, ...reportData } = report;
+            await saveReportToHistory(reportData);
+            imported++;
+        }
+
+        updateHistoryStats();
+        alert(`✅ Import Complete!\n\nImported: ${imported}\nSkipped (duplicates): ${skipped}\nTotal now: ${existingReports.length + imported}`);
+    } catch (e) { alert('Import error: ' + e.message); }
+    event.target.value = '';
+}
+
+// ============================================================================
+// REPORT GENERATION
+// ============================================================================
+
+// Generate unique hash for audit trail
+function generateReportHash(data) {
+    const str = JSON.stringify(data);
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        const char = str.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash;
+    }
+    return Math.abs(hash).toString(16).toUpperCase().padStart(8, '0');
+}
+
+async function generateReport() {
+    const shift = document.getElementById('shift').value;
+    if (!shift) { alert('Please select a Shift!'); return; }
+
+    const date = document.getElementById('reportDate').value;
+    const exportFormat = document.querySelector('input[name="exportFormat"]:checked').value;
+    const allData = collectAllData();
+
+    // Generate hash for this report
+    allData.reportHash = generateReportHash(allData);
+
+    try { await saveReportToHistory(allData); updateHistoryStats(); } catch (e) { console.error(e); }
+
+    let filesGenerated = [];
+
+    if (exportFormat === 'excel' || exportFormat === 'all') {
+        await generateExcelReport(date, shift, allData);
+        filesGenerated.push('Excel');
+    }
+    if (exportFormat === 'team-pdf' || exportFormat === 'all') {
+        setTimeout(() => generateTeamPDF(date, shift, allData), 300);
+        filesGenerated.push('Team PDF');
+    }
+    if (exportFormat === 'leadership-pdf' || exportFormat === 'all') {
+        setTimeout(() => generateLeadershipPDF(date, shift, allData), 600);
+        filesGenerated.push('Leadership PDF');
+    }
+
+    // Show message based on environment
+    let msg;
+    if (isElectron) {
+        msg = `✅ Report Generated!\n\nFiles: ${filesGenerated.join(', ')}\nHash: ${allData.reportHash}\n\n📁 Saved to exports folder`;
+    } else {
+        msg = `✅ Report Generated!\n\nFiles: ${filesGenerated.join(', ')}\nHash: ${allData.reportHash}\nCheck Downloads folder.`;
+    }
+
+    if (includeHistoryInPDF && (exportFormat === 'leadership-pdf' || exportFormat === 'all')) {
+        msg += '\n\n📊 History Manifest with severity included!';
+    }
+    alert(msg);
+
+    // Auto-open exports folder in Electron
+    if (isElectron) {
+        setTimeout(() => {
+            window.electronAPI.fs.openFolder('exportFolder');
+        }, 800);
+    }
+}
+</script>
+<script>
+// ============================================================================
+// EXCEL GENERATION
+// ============================================================================
+
+async function generateExcelReport(date, shift, allData) {
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet('Shift Report');
+    const thresholds = getThresholds();
+
+    // Set column widths
+    ws.columns = [
+        { width: 12 }, // A - Date
+        { width: 8 },  // B - Shift
+        { width: 12 }, // C - Dept
+        { width: 12 }, // D - Line
+        { width: 18 }, // E - Machine
+        { width: 12 }, // F - Downtime
+        { width: 80 }  // G - Problem
+    ];
+
+    // HEADERS (Row 1)
+    const headers = ['Date', 'Shift', 'DEPT', 'LINE', 'MACHINE NUMBER', 'DOWNTIME', 'PROBLEM'];
+    headers.forEach((h, i) => {
+        const cell = ws.getCell(1, i + 1);
+        cell.value = h;
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i === 6 ? '92D050' : 'FFFF00' } };
+        cell.font = { bold: true, size: 11 };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+    });
+
+    // *** FREEZE HEADER ROW ***
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const deptLines = {
+        'INDUSTRIAL': ['Line 100', 'Line 126', 'Line 127'],
+        'CHASSIS': ['Line 613', 'Line 614', 'Line 615', 'Line 616', 'Line 618', 'Line 636', 'Line 637', 'Line 638', 'Line 639'],
+        'E - 4': ['Line 811', 'Line 821', 'Line 822', 'Line 831', 'Line 832', 'Line 833', 'Line 834', 'Line 835', 'Line 836', 'Line 837'],
+        'EWP': ['Line 860', 'Line 861', 'Line 862'],
+        'MAZDA': ['Line 741']
+    };
+    const colors = { 'INDUSTRIAL': 'C6E0B4', 'CHASSIS': 'F4B084', 'E - 4': 'FFFF00', 'EWP': '9BC2E6', 'MAZDA': 'D8B5E3' };
+
+    // Calculate total rows for date/shift merge
+    let totalDataRows = 0;
+    Object.values(deptLines).forEach(lines => totalDataRows += lines.length);
+    // Add rows for department totals (5 departments)
+    totalDataRows += 5;
+
+    // Merge Date column
+    ws.mergeCells(`A2:A${totalDataRows + 1}`);
+    ws.getCell('A2').value = date;
+    ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
+    ws.getCell('A2').font = { bold: true };
+    ws.getCell('A2').border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+    // Merge Shift column
+    ws.mergeCells(`B2:B${totalDataRows + 1}`);
+    ws.getCell('B2').value = shift;
+    ws.getCell('B2').alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
+    ws.getCell('B2').font = { bold: true };
+    ws.getCell('B2').border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+    let row = 2;
+    const deptTotals = {};
+
+    // Process each department
+    ['INDUSTRIAL', 'CHASSIS', 'E - 4', 'EWP', 'MAZDA'].forEach(dept => {
+        const lines = deptLines[dept];
+        const startRow = row;
+        deptTotals[dept] = 0;
+
+        // Add line data first to calculate where dept cell ends
+        lines.forEach(lineName => {
+            // Find ALL entries for this line (handles multiple entries per line)
+            const lineEntries = allData.lines.filter(l => l.department === dept && l.line === lineName);
+
+            if (lineEntries.length > 0 && lineEntries.some(e => e.machineNumber || parseFloat(e.downtime) > 0 || e.problem)) {
+                // Has data - add all entries
+                lineEntries.forEach(entry => {
+                    if (entry.machineNumber || parseFloat(entry.downtime) > 0 || entry.problem) {
+                        const downtimeVal = parseFloat(entry.downtime) || 0;
+                        deptTotals[dept] += downtimeVal;
+
+                        // Line name
+                        const lineCell = ws.getCell(row, 4);
+                        lineCell.value = lineName;
+                        lineCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                        lineCell.alignment = { horizontal: 'left', vertical: 'middle' };
+                        lineCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                        // Machine number
+                        const machineCell = ws.getCell(row, 5);
+                        machineCell.value = entry.machineNumber || '';
+                        machineCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                        machineCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        machineCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                        // Downtime with CONDITIONAL FORMATTING
+                        const downtimeCell = ws.getCell(row, 6);
+                        downtimeCell.value = downtimeVal;
+                        downtimeCell.numFmt = '0.00';
+                        downtimeCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        downtimeCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                        // *** HIGH DOWNTIME = RED BACKGROUND ***
+                        if (downtimeVal >= thresholds.downtimeAlert) {
+                            downtimeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF6B6B' } };
+                            downtimeCell.font = { bold: true, color: { argb: 'FFFFFF' } };
+                        } else {
+                            downtimeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                        }
+
+                        // Problem
+                        const problemCell = ws.getCell(row, 7);
+                        problemCell.value = entry.problem || '';
+                        problemCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+                        problemCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                        row++;
+                    }
+                });
+            } else {
+                // No data - add empty row for this line
+                const lineCell = ws.getCell(row, 4);
+                lineCell.value = lineName;
+                lineCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                lineCell.alignment = { horizontal: 'left', vertical: 'middle' };
+                lineCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                const machineCell = ws.getCell(row, 5);
+                machineCell.value = '';
+                machineCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                machineCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                const downtimeCell = ws.getCell(row, 6);
+                downtimeCell.value = 0;
+                downtimeCell.numFmt = '0.00';
+                downtimeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+                downtimeCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                downtimeCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                const problemCell = ws.getCell(row, 7);
+                problemCell.value = '';
+                problemCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+
+                row++;
+            }
+        });
+
+        const endRow = row - 1;
+
+        // Merge department cell (column C)
+        if (endRow >= startRow) {
+            ws.mergeCells(`C${startRow}:C${endRow}`);
+            const deptCell = ws.getCell(`C${startRow}`);
+            deptCell.value = dept;
+            deptCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+            deptCell.font = { bold: true };
+            deptCell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
+            deptCell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        }
+
+        // *** DEPARTMENT TOTAL ROW ***
+        ws.mergeCells(`C${row}:E${row}`);
+        const totalLabelCell = ws.getCell(`C${row}`);
+        totalLabelCell.value = `${dept} TOTAL`;
+        totalLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+        totalLabelCell.font = { bold: true };
+        totalLabelCell.alignment = { horizontal: 'right', vertical: 'middle' };
+        totalLabelCell.border = { top: {style:'medium'}, left: {style:'thin'}, bottom: {style:'medium'}, right: {style:'thin'} };
+
+        const totalValueCell = ws.getCell(row, 6);
+        totalValueCell.value = deptTotals[dept];
+        totalValueCell.numFmt = '0.00';
+        totalValueCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+        totalValueCell.font = { bold: true };
+        totalValueCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        totalValueCell.border = { top: {style:'medium'}, left: {style:'thin'}, bottom: {style:'medium'}, right: {style:'thin'} };
+
+        const totalProblemCell = ws.getCell(row, 7);
+        totalProblemCell.value = '';
+        totalProblemCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors[dept] } };
+        totalProblemCell.border = { top: {style:'medium'}, left: {style:'thin'}, bottom: {style:'medium'}, right: {style:'thin'} };
+
+        row++;
+    });
+
+    // *** GRAND TOTAL ROW ***
+    row++;
+    ws.mergeCells(`A${row}:E${row}`);
+    const grandTotalLabel = ws.getCell(`A${row}`);
+    grandTotalLabel.value = 'GRAND TOTAL DOWNTIME';
+    grandTotalLabel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1E3C72' } };
+    grandTotalLabel.font = { bold: true, color: { argb: 'FFFFFF' }, size: 12 };
+    grandTotalLabel.alignment = { horizontal: 'right', vertical: 'middle' };
+    grandTotalLabel.border = { top: {style:'medium'}, left: {style:'medium'}, bottom: {style:'medium'}, right: {style:'thin'} };
+
+    const grandTotal = Object.values(deptTotals).reduce((a, b) => a + b, 0);
+    const grandTotalValue = ws.getCell(row, 6);
+    grandTotalValue.value = grandTotal;
+    grandTotalValue.numFmt = '0.00';
+    grandTotalValue.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1E3C72' } };
+    grandTotalValue.font = { bold: true, color: { argb: 'FFFFFF' }, size: 12 };
+    grandTotalValue.alignment = { horizontal: 'center', vertical: 'middle' };
+    grandTotalValue.border = { top: {style:'medium'}, left: {style:'thin'}, bottom: {style:'medium'}, right: {style:'thin'} };
+
+    const grandTotalProblem = ws.getCell(row, 7);
+    grandTotalProblem.value = '';
+    grandTotalProblem.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1E3C72' } };
+    grandTotalProblem.border = { top: {style:'medium'}, left: {style:'thin'}, bottom: {style:'medium'}, right: {style:'medium'} };
+
+    row += 2;
+
+    // Additional sections
+    if (allData.partsNotAvailable) {
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = 'PARTS NOT AVAILABLE (CRITICAL)';
+        ws.getCell(`A${row}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC107' } };
+        ws.getCell(`A${row}`).font = { bold: true };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        row++;
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = allData.partsNotAvailable;
+        ws.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'top' };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        ws.getRow(row).height = 40;
+        row++;
+    }
+
+    if (allData.followUpRepairs) {
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = 'REPAIRS REQUIRING FOLLOW-UP';
+        ws.getCell(`A${row}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '2196F3' } };
+        ws.getCell(`A${row}`).font = { bold: true, color: { argb: 'FFFFFF' } };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        row++;
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = allData.followUpRepairs;
+        ws.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'top' };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        ws.getRow(row).height = 40;
+        row++;
+    }
+
+    if (allData.pmProjects) {
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = "PM's and Projects";
+        ws.getCell(`A${row}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D3D3D3' } };
+        ws.getCell(`A${row}`).font = { bold: true };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        row++;
+        ws.mergeCells(`A${row}:G${row}`);
+        ws.getCell(`A${row}`).value = allData.pmProjects;
+        ws.getCell(`A${row}`).font = { color: { argb: 'FF0000' } };
+        ws.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'top' };
+        ws.getCell(`A${row}`).border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        ws.getRow(row).height = 40;
+        row++;
+    }
+
+  // *** FOOTER WITH HASH - PROPER BOX ***
+    row++;
+    ws.mergeCells(`A${row}:G${row}`);
+    const hashCell = ws.getCell(`A${row}`);
+    hashCell.value = `Report Hash: ${allData.reportHash} | Generated: ${new Date().toISOString()} | Lead Tech: ${allData.leadTech} | v5.0`;
+    hashCell.font = { size: 9, italic: true, color: { argb: 'FFFFFF' } };
+    hashCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '495057' } };
+    hashCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    hashCell.border = {
+        top: {style:'thin', color: {argb: '000000'}},
+        left: {style:'thin', color: {argb: '000000'}},
+        bottom: {style:'thin', color: {argb: '000000'}},
+        right: {style:'thin', color: {argb: '000000'}}
+    };
+    ws.getRow(row).height = 20;
+
+    // Save file
+    const buffer = await workbook.xlsx.writeBuffer();
+    const filename = `ShiftReport_${date.replace(/\//g, '-')}_Shift${shift}.xlsx`;
+
+    if (isElectron) {
+        try {
+            const result = await window.electronAPI.fs.saveExport(filename, buffer);
+            console.log('[EXCEL] Saved to:', result.path);
+        } catch (e) {
+            console.error('[EXCEL] Error, falling back to download:', e);
+            browserDownload(buffer, filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        }
+    } else {
+        browserDownload(buffer, filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+}
+
+function browserDownload(data, filename, mimeType) {
+    const blob = new Blob([data], { type: mimeType });
+    const a = document.createElement('a');
+    a.href = window.URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    window.URL.revokeObjectURL(a.href);
+}
+</script>
+<script>
+// ============================================================================
+// TEAM PDF GENERATION
+// ============================================================================
+
+function generateTeamPDF(date, shift, allData) {
+    const doc = new jsPDF();
+    const thresholds = getThresholds();
+
+    // Header
+    doc.setFillColor(30, 60, 114);
+    doc.rect(0, 0, 220, 40, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.setFont(undefined, 'bold');
+    doc.text('Maintenance Shift Report', 105, 15, { align: 'center' });
+    doc.setFontSize(16);
+    doc.text('Team Downtime Report', 105, 25, { align: 'center' });
+    doc.setFontSize(9);
+    doc.text(`Generated: ${new Date().toISOString().split('T')[0]} ${allData.timestamp}`, 105, 35, { align: 'center' });
+
+    // Info bar
+    doc.setFillColor(232, 244, 248);
+    doc.rect(10, 45, 190, 18, 'F');
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'bold');
+    doc.text('Date:', 15, 53);
+    doc.setFont(undefined, 'normal');
+    doc.text(date, 32, 53);
+    doc.setFont(undefined, 'bold');
+    doc.text('Shift:', 70, 53);
+    doc.setFont(undefined, 'normal');
+    doc.text(shift, 85, 53);
+    doc.setFont(undefined, 'bold');
+    doc.text('Lead Tech:', 120, 53);
+    doc.setFont(undefined, 'normal');
+    doc.text(allData.leadTech, 147, 53);
+
+    let yPos = 70;
+
+    // Departments
+    const departments = [
+        { name: 'INDUSTRIAL', lines: allData.lines.filter(l => l.department === 'INDUSTRIAL') },
+        { name: 'CHASSIS', lines: allData.lines.filter(l => l.department === 'CHASSIS') },
+        { name: 'E-4', lines: allData.lines.filter(l => l.department === 'E - 4') },
+        { name: 'EWP', lines: allData.lines.filter(l => l.department === 'EWP') },
+        { name: 'MAZDA', lines: allData.lines.filter(l => l.department === 'MAZDA') }
+    ];
+
+    departments.forEach(dept => {
+        const dataLines = dept.lines.filter(l => l.machineNumber || parseFloat(l.downtime) > 0 || l.problem);
+        if (dataLines.length === 0) return;
+
+        if (yPos > 250) { doc.addPage(); yPos = 20; }
+
+        // Department header
+        doc.setFillColor(42, 82, 152);
+        doc.rect(10, yPos, 190, 10, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(undefined, 'bold');
+        doc.setFontSize(12);
+        doc.text(dept.name, 15, yPos + 6.5);
+
+        // Department total
+        const deptTotal = dataLines.reduce((sum, l) => sum + (parseFloat(l.downtime) || 0), 0);
+        doc.text(`Total: ${deptTotal.toFixed(2)} hrs`, 185, yPos + 6.5, { align: 'right' });
+        yPos += 13;
+
+        const tableData = dataLines.map(l => {
+            const dt = parseFloat(l.downtime) || 0;
+            return [l.line, l.machineNumber || '—', dt.toFixed(2) + ' hrs', l.problem || '—'];
+        });
+
+        doc.autoTable({
+            startY: yPos,
+            head: [['LINE', 'MACHINE #', 'DOWNTIME', 'PROBLEM']],
+            body: tableData,
+            theme: 'striped',
+            headStyles: { fillColor: [102, 126, 234] },
+            margin: { left: 10, right: 10 },
+            columnStyles: {
+                0: { cellWidth: 25, fontStyle: 'bold' },
+                1: { cellWidth: 30 },
+                2: { cellWidth: 22 },
+                3: { cellWidth: 103 }
+            },
+            didParseCell: function(data) {
+                // *** HIGHLIGHT HIGH DOWNTIME ***
+                if (data.column.index === 2 && data.section === 'body') {
+                    const val = parseFloat(data.cell.raw);
+                    if (val >= thresholds.downtimeAlert) {
+                        data.cell.styles.fillColor = [255, 107, 107];
+                        data.cell.styles.textColor = [255, 255, 255];
+                        data.cell.styles.fontStyle = 'bold';
+                    }
+                }
+            }
+        });
+        yPos = doc.lastAutoTable.finalY + 8;
+        doc.setTextColor(0, 0, 0);
+    });
+
+    // Notes sections
+    const sections = [
+        { title: 'TPM / FAC', content: allData.tpmfac, bg: [245, 245, 245], txt: [66, 66, 66] },
+        { title: 'KAIZEN', content: allData.kaizen, bg: [245, 245, 245], txt: [66, 66, 66] },
+        { title: 'PARTS NOT AVAILABLE (CRITICAL)', content: allData.partsNotAvailable, bg: [255, 243, 205], txt: [133, 100, 4] },
+        { title: 'REPAIRS REQUIRING FOLLOW-UP', content: allData.followUpRepairs, bg: [227, 242, 253], txt: [13, 71, 161] },
+        { title: "PM's AND PROJECTS", content: allData.pmProjects, bg: [245, 245, 245], txt: [66, 66, 66] }
+    ];
+
+    sections.forEach(s => {
+        if (!s.content) return;
+        if (yPos > 230) { doc.addPage(); yPos = 20; }
+        doc.setFillColor(...s.bg);
+        doc.rect(10, yPos, 190, 10, 'F');
+        doc.setFont(undefined, 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(...s.txt);
+        doc.text(s.title, 15, yPos + 6.5);
+        yPos += 13;
+        doc.setFont(undefined, 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        const lines = doc.splitTextToSize(s.content, 180);
+        doc.text(lines, 15, yPos);
+        yPos += (lines.length * 4.5) + 8;
+    });
+
+    // *** FOOTER WITH HASH ON EVERY PAGE ***
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(100, 100, 100);
+        doc.text(`Hash: ${allData.reportHash} | Page ${i} of ${pageCount} | Shift Report v5`, 105, 290, { align: 'center' });
+    }
+
+    const filename = `ShiftReport_Team_${date.replace(/\//g, '-')}_Shift${shift}.pdf`;
+
+    if (isElectron) {
+        try {
+            const pdfData = doc.output('arraybuffer');
+            window.electronAPI.fs.saveExport(filename, pdfData).then(result => {
+                console.log('[PDF] Team report saved to:', result.path);
+            });
+        } catch (e) {
+            console.error('[PDF] Error, falling back:', e);
+            doc.save(filename);
+        }
+    } else {
+        doc.save(filename);
+    }
+}
+</script>
+<script>
+// ============================================================================
+// LEADERSHIP PDF GENERATION
+// ============================================================================
+
+function generateLeadershipPDF(date, shift, allData) {
+    const doc = new jsPDF();
+    const thresholds = getThresholds();
+
+    // Header
+    doc.setFillColor(102, 126, 234);
+    doc.rect(0, 0, 220, 45, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(22);
+    doc.setFont(undefined, 'bold');
+    doc.text('Maintenance Shift Report', 105, 15, { align: 'center' });
+    doc.setFontSize(14);
+    doc.text('LEADERSHIP REPORT - CONFIDENTIAL', 105, 27, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'normal');
+    doc.text('For Supervisor & Team Lead', 105, 37, { align: 'center' });
+
+    // Info bar
+    doc.setFillColor(232, 244, 248);
+    doc.rect(10, 50, 190, 18, 'F');
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'bold');
+    doc.text('Date:', 15, 58);
+    doc.setFont(undefined, 'normal');
+    doc.text(date, 32, 58);
+    doc.setFont(undefined, 'bold');
+    doc.text('Shift:', 70, 58);
+    doc.setFont(undefined, 'normal');
+    doc.text(shift, 85, 58);
+    doc.setFont(undefined, 'bold');
+    doc.text('Lead Tech:', 120, 58);
+    doc.setFont(undefined, 'normal');
+    doc.text(allData.leadTech, 147, 58);
+
+    let yPos = 75;
+
+    // Leadership sections
+    const leadershipSections = [
+        { title: 'TEAM PERFORMANCE', content: allData.leadership.team_performance, color: [102, 126, 234] },
+        { title: 'SAFETY/POLICY ISSUES', content: allData.leadership.safety, color: [244, 67, 54] },
+        { title: 'STRATEGIC RECOMMENDATIONS', content: allData.leadership.strategic, color: [76, 175, 80] },
+        { title: 'OTHER CONFIDENTIAL NOTES', content: allData.leadership.other, color: [158, 158, 158] }
+    ];
+
+    leadershipSections.forEach(s => {
+        if (!s.content) return;
+        if (yPos > 250) { doc.addPage(); yPos = 20; }
+        doc.setFillColor(...s.color);
+        doc.rect(10, yPos, 190, 8, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont(undefined, 'bold');
+        doc.setFontSize(10);
+        doc.text(s.title, 15, yPos + 5.5);
+        yPos += 11;
+        doc.setTextColor(0, 0, 0);
+        doc.setFont(undefined, 'normal');
+        doc.setFontSize(9);
+        const lines = doc.splitTextToSize(s.content, 180);
+        doc.text(lines, 15, yPos);
+        yPos += (lines.length * 4.5) + 10;
+    });
+
+    // ============================================================================
+    // HISTORY MANIFEST WITH SEVERITY (if enabled)
+    // ============================================================================
+
+    if (includeHistoryInPDF && historyManifestData && !historyManifestData.isEmpty) {
+        doc.addPage();
+        yPos = 20;
+
+        // Manifest Header
+        doc.setFillColor(23, 162, 184);
+        doc.rect(0, 10, 220, 30, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.text('RECURRING ISSUES MANIFEST', 105, 22, { align: 'center' });
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.text(`Last ${historyManifestData.analysisWindow} Days | ${historyManifestData.totalReports} Reports | ${historyManifestData.uniqueEntries} Unique Entries`, 105, 32, { align: 'center' });
+
+        // Severity Legend
+        yPos = 48;
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        doc.setFillColor(220, 53, 69);
+        doc.circle(20, yPos, 3, 'F');
+        doc.text('HIGH - Immediate action needed', 26, yPos + 1);
+        doc.setFillColor(255, 193, 7);
+        doc.circle(90, yPos, 3, 'F');
+        doc.text('MEDIUM - Monitor closely', 96, yPos + 1);
+        doc.setFillColor(40, 167, 69);
+        doc.circle(155, yPos, 3, 'F');
+        doc.text('LOW - Watch list', 161, yPos + 1);
+        yPos = 58;
+
+        // High Severity Alert Banner
+        if (historyManifestData.severityCounts.high > 0) {
+            doc.setFillColor(255, 230, 230);
+            doc.rect(10, yPos, 190, 12, 'F');
+            doc.setDrawColor(220, 53, 69);
+            doc.setLineWidth(0.5);
+            doc.rect(10, yPos, 190, 12, 'S');
+            doc.setTextColor(220, 53, 69);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(11);
+            doc.text(`WARNING: ${historyManifestData.severityCounts.high} HIGH PRIORITY ISSUES REQUIRE ATTENTION`, 105, yPos + 8, { align: 'center' });
+            yPos += 18;
+        }
+
+        // =====================
+        // MACHINE REDUNDANCIES
+        // =====================
+        if (historyManifestData.machines.length > 0) {
+            if (yPos > 240) { doc.addPage(); yPos = 20; }
+
+            doc.setFillColor(102, 126, 234);
+            doc.rect(10, yPos, 190, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(11);
+            doc.text('MACHINE REDUNDANCIES', 15, yPos + 5.5);
+            yPos += 12;
+            doc.setTextColor(0, 0, 0);
+
+            historyManifestData.machines.forEach(m => {
+                if (yPos > 260) { doc.addPage(); yPos = 20; }
+
+                // Severity indicator circle
+                const severityColors = { high: [220, 53, 69], medium: [255, 193, 7], low: [40, 167, 69] };
+                doc.setFillColor(...severityColors[m.severity]);
+                doc.circle(14, yPos, 2, 'F');
+
+                // Machine header
+                doc.setFont(undefined, 'bold');
+                doc.setFontSize(10);
+                doc.text(`Machine #${m.machine} (${m.line}) - ${m.occurrences.length}x | ${m.totalDowntime.toFixed(2)} hrs total`, 20, yPos);
+
+                // Severity badge text
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(100, 100, 100);
+                doc.text(`[${m.severity.toUpperCase()}]`, 180, yPos);
+                doc.setTextColor(0, 0, 0);
+
+                yPos += 5;
+
+                // Occurrence details
+                doc.setFontSize(8);
+                m.occurrences.slice(0, 3).forEach(o => {
+                    const problemText = (o.problem || 'No description').substring(0, 55);
+                    doc.text(`  - ${o.date} S${o.shift}: "${problemText}" (${o.downtime}h)`, 20, yPos);
+                    yPos += 4;
+                });
+                if (m.occurrences.length > 3) {
+                    doc.setTextColor(100, 100, 100);
+                    doc.text(`  ...and ${m.occurrences.length - 3} more occurrences`, 20, yPos);
+                    doc.setTextColor(0, 0, 0);
+                    yPos += 4;
+                }
+                yPos += 4;
+            });
+            yPos += 5;
+        }
+
+        // =====================
+        // LINE REDUNDANCIES
+        // =====================
+        if (historyManifestData.lines.length > 0) {
+            if (yPos > 240) { doc.addPage(); yPos = 20; }
+
+            doc.setFillColor(40, 167, 69);
+            doc.rect(10, yPos, 190, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(11);
+            doc.text('LINE REDUNDANCIES', 15, yPos + 5.5);
+            yPos += 12;
+            doc.setTextColor(0, 0, 0);
+
+            historyManifestData.lines.forEach(l => {
+                if (yPos > 270) { doc.addPage(); yPos = 20; }
+
+                // Severity indicator
+                const severityColors = { high: [220, 53, 69], medium: [255, 193, 7], low: [40, 167, 69] };
+                doc.setFillColor(...severityColors[l.severity]);
+                doc.circle(14, yPos, 2, 'F');
+
+                const avgDowntime = (l.totalDowntime / l.occurrences.length).toFixed(2);
+                const topKw = Object.entries(l.keywords).sort((a,b) => b[1] - a[1])[0];
+
+                // Line header
+                doc.setFont(undefined, 'bold');
+                doc.setFontSize(10);
+                doc.text(`${l.line} (${l.department}) - ${l.occurrences.length} issues`, 20, yPos);
+
+                // Severity badge
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(100, 100, 100);
+                doc.text(`[${l.severity.toUpperCase()}]`, 180, yPos);
+                doc.setTextColor(0, 0, 0);
+
+                yPos += 5;
+                doc.setFontSize(8);
+                doc.text(`  Total: ${l.totalDowntime.toFixed(2)} hrs | Avg: ${avgDowntime} hrs | Top issue: "${topKw ? topKw[0] : 'N/A'}"`, 20, yPos);
+                yPos += 8;
+            });
+            yPos += 5;
+        }
+
+        // =====================
+        // KEYWORD CLUSTERS
+        // =====================
+        if (historyManifestData.keywords.length > 0) {
+            if (yPos > 240) { doc.addPage(); yPos = 20; }
+
+            doc.setFillColor(255, 193, 7);
+            doc.rect(10, yPos, 190, 8, 'F');
+            doc.setTextColor(0, 0, 0);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(11);
+            doc.text('KEYWORD CLUSTERS (Common Problem Terms)', 15, yPos + 5.5);
+            yPos += 12;
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(9);
+
+            let kwLine = '';
+            historyManifestData.keywords.forEach(k => {
+                const add = `"${k.word}" (${k.count})`;
+                if (kwLine.length + add.length > 75) {
+                    doc.text(kwLine, 15, yPos);
+                    yPos += 5;
+                    kwLine = add;
+                } else {
+                    kwLine += (kwLine ? '  |  ' : '') + add;
+                }
+            });
+            if (kwLine) {
+                doc.text(kwLine, 15, yPos);
+                yPos += 5;
+            }
+        }
+
+        // Analysis Summary Box
+        yPos += 10;
+        if (yPos > 250) { doc.addPage(); yPos = 20; }
+
+        doc.setFillColor(240, 244, 255);
+        doc.rect(10, yPos, 190, 25, 'F');
+        doc.setDrawColor(102, 126, 234);
+        doc.setLineWidth(0.5);
+        doc.rect(10, yPos, 190, 25, 'S');
+
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(30, 60, 114);
+        doc.text('ANALYSIS SUMMARY', 15, yPos + 7);
+
+        doc.setFont(undefined, 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        const summaryText = `High Priority: ${historyManifestData.severityCounts.high} | Medium Priority: ${historyManifestData.severityCounts.medium} | Analysis Window: ${historyManifestData.analysisWindow} days`;
+        doc.text(summaryText, 15, yPos + 15);
+        doc.text(`Machines tracked: ${historyManifestData.machines.length} | Lines tracked: ${historyManifestData.lines.length} | Keywords: ${historyManifestData.keywords.length}`, 15, yPos + 21);
+    }
+
+    // *** FOOTER WITH HASH ON EVERY PAGE ***
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(100, 100, 100);
+        doc.text(`CONFIDENTIAL | Hash: ${allData.reportHash} | Page ${i}/${pageCount} | Shift Report Leadership v5`, 105, 290, { align: 'center' });
+    }
+
+    const filename = `ShiftReport_Leadership_${date.replace(/\//g, '-')}_Shift${shift}.pdf`;
+
+    if (isElectron) {
+        try {
+            const pdfData = doc.output('arraybuffer');
+            window.electronAPI.fs.saveExport(filename, pdfData).then(result => {
+                console.log('[PDF] Leadership report saved to:', result.path);
+            });
+        } catch (e) {
+            console.error('[PDF] Error, falling back:', e);
+            doc.save(filename);
+        }
+    } else {
+        doc.save(filename);
+    }
+}
+</script>
+</body>
+</html>

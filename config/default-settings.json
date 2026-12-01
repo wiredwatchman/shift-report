@@ -1,0 +1,97 @@
+{
+  "version": "5.0",
+  "appName": "Shift Report",
+
+  "paths": {
+    "production": {
+      "sharedDrive": "M:\\ShiftReports\\",
+      "historyFolder": "M:\\ShiftReports\\history\\",
+      "backupFolder": "M:\\ShiftReports\\backups\\",
+      "exportFolder": "M:\\ShiftReports\\exports\\"
+    },
+    "development": {
+      "sharedDrive": "C:\\ShiftReport\\",
+      "historyFolder": "C:\\ShiftReport\\data\\",
+      "backupFolder": "C:\\ShiftReport\\backups\\",
+      "exportFolder": "C:\\ShiftReport\\exports\\"
+    }
+  },
+
+  "environment": "development",
+
+  "sync": {
+    "enabled": true,
+    "autoSyncOnStartup": true,
+    "syncIntervalMinutes": 5,
+    "retentionDays": 120,
+    "maxHistoryFiles": 500
+  },
+
+  "thresholds": {
+    "severityHigh": 5,
+    "severityMedium": 3,
+    "analysisWindowDays": 30,
+    "downtimeAlertHours": 2
+  },
+
+  "notifications": {
+    "enabled": true,
+    "shiftEndReminder": true,
+    "shiftEndTimes": {
+      "1": "13:30",
+      "2": "21:30",
+      "3": "05:30"
+    },
+    "reminderMinutesBefore": 30
+  },
+
+  "ui": {
+    "darkMode": false,
+    "minimizeToTray": true,
+    "startMinimized": false,
+    "confirmOnClose": true,
+    "autoSaveIntervalSeconds": 60
+  },
+
+  "security": {
+    "requirePin": true,
+    "pinLength": 4,
+    "maxLoginAttempts": 5,
+    "lockoutMinutes": 15,
+    "sessionTimeoutMinutes": 480,
+    "rememberLastUser": true
+  },
+
+  "departments": [
+    {
+      "id": "industrial",
+      "name": "INDUSTRIAL",
+      "color": "C6E0B4",
+      "lines": ["100", "126", "127"]
+    },
+    {
+      "id": "chassis",
+      "name": "CHASSIS",
+      "color": "F4B084",
+      "lines": ["613", "614", "615", "616", "618", "636", "637", "638", "639"]
+    },
+    {
+      "id": "e4",
+      "name": "E - 4",
+      "color": "FFFF00",
+      "lines": ["811", "821", "822", "831", "832", "833", "834", "835", "836", "837"]
+    },
+    {
+      "id": "ewp",
+      "name": "EWP",
+      "color": "9BC2E6",
+      "lines": ["860", "861", "862"]
+    },
+    {
+      "id": "mazda",
+      "name": "MAZDA",
+      "color": "D8B5E3",
+      "lines": ["741"]
+    }
+  ]
+}

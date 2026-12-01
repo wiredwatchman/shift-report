@@ -1,0 +1,70 @@
+{
+  "roles": {
+    "supervisor": {
+      "level": 3,
+      "title": "Supervisor",
+      "permissions": [
+        "data_entry",
+        "view_leadership",
+        "edit_leadership",
+        "export_all",
+        "view_history",
+        "manage_users",
+        "view_audit_log",
+        "change_settings",
+        "delete_reports"
+      ]
+    },
+    "team_lead_admin": {
+      "level": 3,
+      "title": "General User (Admin)",
+      "permissions": [
+        "data_entry",
+        "view_leadership",
+        "edit_leadership",
+        "export_all",
+        "view_history",
+        "manage_users",
+        "view_audit_log",
+        "change_settings",
+        "delete_reports"
+      ]
+    },
+    "team_lead": {
+      "level": 2,
+      "title": "Team Lead",
+      "permissions": [
+        "data_entry",
+        "view_leadership",
+        "edit_leadership",
+        "export_all",
+        "view_history"
+      ]
+    },
+    "technician": {
+      "level": 1,
+      "title": "Technician",
+      "permissions": [
+        "data_entry",
+        "export_team"
+      ]
+    }
+  },
+  "defaultUsers": [
+    {
+      "name": "Supervisor",
+      "role": "supervisor",
+      "defaultPin": "0000"
+    },
+    {
+      "name": "General User",
+      "role": "team_lead_admin",
+      "defaultPin": "0000"
+    },
+    {
+      "name": "Team Lead",
+      "role": "team_lead",
+      "defaultPin": "0000"
+    }
+  ]
+}
